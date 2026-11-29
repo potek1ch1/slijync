@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ログイン | slijync</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        color: #1f2937;
+        background: #f8fafc;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+
+      main {
+        display: grid;
+        min-height: 100vh;
+        min-height: 100svh;
+        place-items: center;
+        padding: 1.5rem;
+      }
+
+      .login-card {
+        width: min(100%, 28rem);
+        padding: clamp(1.5rem, 6vw, 3rem);
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        background: #fff;
+        box-shadow: 0 1rem 3rem rgb(15 23 42 / 8%);
+      }
+
+      .brand {
+        margin: 0 0 2rem;
+        color: #4f46e5;
+        font-size: 1.25rem;
+        font-weight: 750;
+        letter-spacing: -0.04em;
+      }
+
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 1.75rem;
+      }
+      .description {
+        margin: 0;
+        color: #64748b;
+        line-height: 1.8;
+      }
+
+      .login-button {
+        display: flex;
+        min-height: 3.25rem;
+        align-items: center;
+        justify-content: center;
+        margin-top: 2rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.75rem;
+        color: #1f2937;
+        background: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .login-button:hover {
+        border-color: #4f46e5;
+        background: #f5f3ff;
+      }
+      .login-button:focus-visible {
+        outline: 3px solid #4f46e5;
+        outline-offset: 4px;
+      }
+      .note {
+        margin: 1.25rem 0 0;
+        color: #64748b;
+        font-size: 0.875rem;
+        line-height: 1.7;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="login-card" aria-labelledby="login-title">
+        <p class="brand">slijync</p>
+        <h1 id="login-title">ログイン</h1>
+        <p class="description">
+          スライド資料を管理して、<br />みんなで同じページを共有しましょう。
+        </p>
+        <a class="login-button" href="/api/auth/google/start"
+          >Googleでログイン</a
+        >
+        <p class="note">初めてログインする場合は、アカウントが作成されます。</p>
+      </section>
+    </main>
+  </body>
+</html>

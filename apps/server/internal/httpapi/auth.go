@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -58,6 +59,16 @@ type cookieValues struct {
 	httpOnly bool
 	secure   bool
 	sameSite http.SameSite
+}
+
+//go:embed templates/login.html
+var loginHTML []byte
+
+func handleLogin() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(loginHTML)
+	}
 }
 
 func handleRedirect(googleOIDC config.GoogleOIDC, cfg config.Config) http.HandlerFunc {

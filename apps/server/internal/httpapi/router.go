@@ -21,6 +21,8 @@ func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, g
 	router.Use(middleware.Recoverer)
 	router.Use(requestLogger(logger))
 
+	router.Get("/login", handleLogin())
+	
 	router.Get("/api/health", healthHandler(queries))
 	router.Get("/api/auth/google/start", handleRedirect(googleOIDC, cfg))
 	router.Get("/api/auth/google/callback", handleCallback(dbPool, queries, googleOIDC, logger, cfg))
