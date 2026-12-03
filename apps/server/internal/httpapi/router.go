@@ -2,17 +2,25 @@ package httpapi
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/potek1ch1/slijync/apps/server/internal/config"
 	db "github.com/potek1ch1/slijync/apps/server/sqlc"
 )
+
+const LoginSessionUserID = "loginSession"
+
+//go:embed templates/index.html
+var topHTML []byte
 
 func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, googleOIDC config.GoogleOIDC, cfg config.Config) http.Handler {
 	router := chi.NewRouter()
@@ -22,11 +30,18 @@ func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, g
 	router.Use(requestLogger(logger))
 
 	router.Get("/login", handleLogin())
-	
+
 	router.Get("/api/health", healthHandler(queries))
 	router.Get("/api/auth/google/start", handleRedirect(googleOIDC, cfg))
 	router.Get("/api/auth/google/callback", handleCallback(dbPool, queries, googleOIDC, logger, cfg))
 
+	// need login
+	router.Group(func(r chi.Router) {
+		r.Use(verifySession(queries, logger))
+
+		r.Get("/", topHandler())
+		r.Get("/api/me", handleUserInfo(queries, logger))
+	})
 	return router
 }
 
@@ -43,6 +58,13 @@ func healthHandler(queries *db.Queries) http.HandlerFunc {
 	}
 }
 
+func topHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(topHTML)
+	}
+}
+
 func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,6 +76,52 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 				"path", r.URL.Path,
 				"duration_ms", time.Since(startedAt).Milliseconds(),
 			)
+		})
+	}
+}
+
+func verifySession(queries *db.Queries, logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+			handleNosession := func() {
+				if r.URL.Path == "/" {
+					http.Redirect(w, r, "/login", http.StatusFound)
+					return
+				}
+				http.Error(w, "authentication required", http.StatusUnauthorized)
+			}
+
+			ctx := r.Context()
+			requestID := middleware.GetReqID(ctx)
+			sessionCookie, err := r.Cookie(SessionCookie)
+			if err != nil {
+				logger.Info("failed to get session cookie",
+					"request_id", requestID, "err", err,
+				)
+				handleNosession()
+				return
+			}
+			tokenHash := hashLoginSessionToken(sessionCookie.Value)
+
+			loginSession, err := queries.GetLoginSessionByTokenHash(ctx, tokenHash[:])
+			if err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					logger.Info("session is not exist",
+						"request_id", requestID, "err", err,
+					)
+					handleNosession()
+					return
+				} else {
+					logger.Error("failed to get session",
+						"request_id", requestID, "err", err,
+					)
+					http.Error(w, "internal server error", http.StatusInternalServerError)
+					return
+				}
+			}
+			ctx = context.WithValue(ctx, LoginSessionUserID, loginSession.UserID)
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

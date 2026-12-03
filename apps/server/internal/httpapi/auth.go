@@ -29,6 +29,7 @@ const (
 	StateCookie    = "oidc_state"
 	NonceCookie    = "oidc_nonce"
 	VerifierCookie = "oidc_verifier"
+	SessionCookie  = "slijync_session"
 )
 
 var errEmailAlreadyExists = errors.New(
@@ -199,7 +200,7 @@ func handleCallback(dbPool *pgxpool.Pool, queries *db.Queries, googleOIDC config
 		}
 
 		http.SetCookie(w, &http.Cookie{
-			Name:     "slijync_session",
+			Name:     SessionCookie,
 			Value:    cookieValues.value,
 			Path:     "/",
 			Expires:  cookieValues.expires, // MaxAge の指定があると MaxAge が優先される
