@@ -22,7 +22,7 @@ const LoginSessionUserID = "loginSession"
 //go:embed templates/index.html
 var topHTML []byte
 
-func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, googleOIDC config.GoogleOIDC, cfg config.Config) http.Handler {
+func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, googleOIDC config.GoogleOIDC, cfg config.Config, bucketConfig config.BucketClient) http.Handler {
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
 	router.Use(middleware.RealIP)
@@ -41,6 +41,7 @@ func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, g
 
 		r.Get("/", topHandler())
 		r.Get("/api/me", handleUserInfo(queries, logger))
+		r.Post("/api/deck", createDeckHandler(dbPool, queries, logger, cfg, bucketConfig))
 	})
 	return router
 }

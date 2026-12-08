@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -26,6 +27,10 @@ type Config struct {
 	GoogleOIDCClientSecret string
 	OIDCRedirectURL        string
 	TLS                    bool
+}
+
+type BucketClient struct {
+	S3Client *s3.Client
 }
 
 func Load() (Config, error) {

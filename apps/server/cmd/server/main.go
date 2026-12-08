@@ -11,6 +11,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsConfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -63,16 +67,34 @@ func run(logger *slog.Logger) error {
 	}
 	defer dbPool.Close()
 
+	storageConfig, err := awsConfig.LoadDefaultConfig(ctx, awsConfig.WithCredentialsProvider(
+		credentials.NewStaticCredentialsProvider(
+			cfg.S3AccessKeyID,
+			cfg.S3SecretAccessKey,
+			"",
+		),
+	), awsConfig.WithRegion(cfg.S3Region))
+	if err != nil {
+		return fmt.Errorf("failed to set up file storage config: %w", err)
+	}
+
+	s3Client := s3.NewFromConfig(storageConfig, func(o *s3.Options) {
+		o.BaseEndpoint = aws.String(cfg.S3Endpoint)
+		o.UsePathStyle = true
+	})
+	bucketConfig := config.BucketClient{
+		S3Client: s3Client,
+	}
+
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := dbPool.Ping(pingCtx); err != nil {
 		return fmt.Errorf("connect database: %w", err)
 	}
 
-
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewRouter(dbPool, db.New(dbPool), logger, googleOIDC, cfg),
+		Handler:           httpapi.NewRouter(dbPool, db.New(dbPool), logger, googleOIDC, cfg, bucketConfig),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
