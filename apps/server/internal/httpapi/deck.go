@@ -173,6 +173,40 @@ func createDeckHandler(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.L
 	}
 }
 
+type decksResponse struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Role  string `json:"role"`
+}
+
+func listDecksHandler(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, cfg config.Config, bucketConfig config.BucketClient) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		requestID := middleware.GetReqID(ctx)
+
+		userID, ok := ctx.Value(LoginSessionUserID).(pgtype.UUID)
+		if !ok {
+			logger.Error("failed to get user ID from context", "request_id", requestID)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		listSlideDecks, err := queries.ListSlideDecksForUser(ctx, userID)
+		if err != nil {
+			logger.Error("failed to get slide decks", "request_id", requestID, "err", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		response := make([]decksResponse, 0, len(listSlideDecks))
+		for _, deck := range listSlideDecks {
+			response = append(response, decksResponse{ID: deck.ID.String(), Title: deck.Title, Role: deck.Role})
+		}
+
+		writeJSON(w, http.StatusOK, response)
+	}
+}
+
 func createSlide(ctx context.Context, dbPool *pgxpool.Pool, queries *db.Queries, createSlideParams createSlideParams) error {
 	tx, err := dbPool.Begin(ctx)
 	if err != nil {
