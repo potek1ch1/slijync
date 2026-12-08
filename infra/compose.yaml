@@ -37,6 +37,20 @@ services:
       timeout: 5s
       retries: 20
 
+  garage-webui:
+    image: genebit/garage-webui:latest
+    environment:
+      API_BASE_URL: http://garage:3903
+      S3_ENDPOINT_URL: http://garage:3900
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage-webui-data:/data
+    ports:
+      - "127.0.0.1:3909:3909"
+    depends_on:
+      garage:
+        condition: service_healthy
+
   migrate:
     build:
       context: ..
@@ -106,6 +120,7 @@ services:
         condition: service_healthy
 
 volumes:
+  garage-webui-data:
   postgres-data:
   garage-meta:
   garage-data:
