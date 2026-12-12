@@ -18,11 +18,12 @@ type Config struct {
 	HTTPAddr               string
 	DatabaseURL            string
 	SessionCookieSecret    string
-	S3Endpoint             string
+	S3InternalEndpoint     string
 	S3Region               string
 	S3Bucket               string
 	S3AccessKeyID          string
 	S3SecretAccessKey      string
+	S3PublicEndpoint       string
 	GoogleOIDCClientID     string
 	GoogleOIDCClientSecret string
 	OIDCRedirectURL        string
@@ -30,7 +31,8 @@ type Config struct {
 }
 
 type BucketClient struct {
-	S3Client *s3.Client
+	S3Client      *s3.Client
+	PresignClient *s3.PresignClient
 }
 
 func Load() (Config, error) {
@@ -44,7 +46,8 @@ func Load() (Config, error) {
 		HTTPAddr:               os.Getenv("HTTP_ADDR"),
 		DatabaseURL:            os.Getenv("DATABASE_URL"),
 		SessionCookieSecret:    os.Getenv("SESSION_COOKIE_SECRET"),
-		S3Endpoint:             os.Getenv("S3_ENDPOINT"),
+		S3InternalEndpoint:     os.Getenv("S3_INTERNAL_ENDPOINT"),
+		S3PublicEndpoint:       os.Getenv("S3_PUBLIC_ENDPOINT"),
 		S3Region:               os.Getenv("S3_REGION"),
 		S3Bucket:               os.Getenv("S3_BUCKET"),
 		S3AccessKeyID:          os.Getenv("S3_ACCESS_KEY_ID"),
@@ -63,7 +66,8 @@ func Load() (Config, error) {
 		"APP_BASE_URL":          cfg.AppBaseURL,
 		"DATABASE_URL":          cfg.DatabaseURL,
 		"SESSION_COOKIE_SECRET": cfg.SessionCookieSecret,
-		"S3_ENDPOINT":           cfg.S3Endpoint,
+		"S3_INTERNAL_ENDPOINT":  cfg.S3InternalEndpoint,
+		"S3_PUBLIC_ENDPOINT":    cfg.S3PublicEndpoint,
 		"S3_REGION":             cfg.S3Region,
 		"S3_BUCKET":             cfg.S3Bucket,
 		"S3_ACCESS_KEY_ID":      cfg.S3AccessKeyID,

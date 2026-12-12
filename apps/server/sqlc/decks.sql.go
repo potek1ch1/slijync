@@ -175,6 +175,41 @@ func (q *Queries) GetSlideDeckByID(ctx context.Context, id pgtype.UUID) (SlideDe
 	return i, err
 }
 
+const getSlideDeckDetailByID = `-- name: GetSlideDeckDetailByID :one
+SELECT
+    d.id,
+    d.title,
+    p.id AS pdf_version_id,
+    p.page_count,
+    p.storage_key
+FROM slide_decks AS d
+JOIN pdf_versions AS p
+    ON p.id = d.current_pdf_version_id
+WHERE d.id = $1
+    AND d.deleted_at IS NULL
+`
+
+type GetSlideDeckDetailByIDRow struct {
+	ID           pgtype.UUID `json:"id"`
+	Title        string      `json:"title"`
+	PdfVersionID pgtype.UUID `json:"pdf_version_id"`
+	PageCount    int32       `json:"page_count"`
+	StorageKey   string      `json:"storage_key"`
+}
+
+func (q *Queries) GetSlideDeckDetailByID(ctx context.Context, id pgtype.UUID) (GetSlideDeckDetailByIDRow, error) {
+	row := q.db.QueryRow(ctx, getSlideDeckDetailByID, id)
+	var i GetSlideDeckDetailByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.PdfVersionID,
+		&i.PageCount,
+		&i.StorageKey,
+	)
+	return i, err
+}
+
 const getSlideDeckIncludingDeleted = `-- name: GetSlideDeckIncludingDeleted :one
 SELECT id, title, current_pdf_version_id, created_by_user_id, created_at, updated_at, deleted_at FROM slide_decks WHERE id = $1
 `

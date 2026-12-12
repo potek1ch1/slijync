@@ -34,6 +34,7 @@ func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, g
 	router.Get("/api/health", healthHandler(queries))
 	router.Get("/api/auth/google/start", handleRedirect(googleOIDC, cfg))
 	router.Get("/api/auth/google/callback", handleCallback(dbPool, queries, googleOIDC, logger, cfg))
+	router.Get("/api/decks/{deckID}", getDeckHandler(dbPool, queries, logger, cfg, bucketConfig))
 
 	// need login
 	router.Group(func(r chi.Router) {

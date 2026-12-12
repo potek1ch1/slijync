@@ -6,6 +6,19 @@ RETURNING *;
 -- name: GetSlideDeckByID :one
 SELECT * FROM slide_decks WHERE id = $1 AND deleted_at IS NULL;
 
+-- name: GetSlideDeckDetailByID :one
+SELECT
+    d.id,
+    d.title,
+    p.id AS pdf_version_id,
+    p.page_count,
+    p.storage_key
+FROM slide_decks AS d
+JOIN pdf_versions AS p
+    ON p.id = d.current_pdf_version_id
+WHERE d.id = $1
+    AND d.deleted_at IS NULL;
+
 -- name: GetSlideDeckIncludingDeleted :one
 SELECT * FROM slide_decks WHERE id = $1;
 

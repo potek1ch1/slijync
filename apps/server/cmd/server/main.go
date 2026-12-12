@@ -79,11 +79,19 @@ func run(logger *slog.Logger) error {
 	}
 
 	s3Client := s3.NewFromConfig(storageConfig, func(o *s3.Options) {
-		o.BaseEndpoint = aws.String(cfg.S3Endpoint)
+		o.BaseEndpoint = aws.String(cfg.S3InternalEndpoint)
 		o.UsePathStyle = true
 	})
+
+	presignClient := s3.NewPresignClient(s3Client, func(o *s3.PresignOptions) {
+		o.ClientOptions = append(o.ClientOptions, func(opts *s3.Options) {
+			opts.BaseEndpoint = aws.String(cfg.S3PublicEndpoint)
+		})
+	})
+
 	bucketConfig := config.BucketClient{
-		S3Client: s3Client,
+		S3Client:      s3Client,
+		PresignClient: presignClient,
 	}
 
 	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)

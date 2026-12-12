@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -15,12 +16,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/potek1ch1/slijync/apps/server/internal/config"
 	db "github.com/potek1ch1/slijync/apps/server/sqlc"
 )
+
+const pdfURLLifetime = 1 * time.Hour
 
 type createSlideParams struct {
 	slideDeckParams         db.CreateSlideDeckParams
@@ -80,7 +84,7 @@ func createDeckHandler(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.L
 
 		deckID := uuid.NewV7()
 		pdfVersionID := uuid.NewV7()
-		objKey := "decks/" + deckID.String() + "/versions/" + pdfVersionID.String() + ".pdf"
+		objKey := generateObjKey(deckID.String(), pdfVersionID.String())
 
 		h := sha256.New()
 		if _, err := io.Copy(h, file); err != nil {
@@ -179,6 +183,54 @@ type decksResponse struct {
 	Role  string `json:"role"`
 }
 
+type deckDetailResponse struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	PageCount int32  `json:"page_count"`
+	PDFURL    string `json:"pdf_url"`
+}
+
+func getDeckHandler(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, cfg config.Config, bucketConfig config.BucketClient) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		requestID := middleware.GetReqID(ctx)
+
+		deckID, err := uuid.Parse(r.PathValue("deckID"))
+		if err != nil {
+			logger.Info("failed to parse deck id", "request_id", requestID, "err", err)
+			http.Error(w, "invalid deck id", http.StatusBadRequest)
+			return
+		}
+
+		slideDeckDetail, err := queries.GetSlideDeckDetailByID(ctx, pgtype.UUID{Bytes: deckID, Valid: true})
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				logger.Info("deck not found", "request_id", requestID, "err", err)
+				http.Error(w, "deck not found", http.StatusNotFound)
+				return
+			}
+
+			logger.Error("failed to get slide deck", "request_id", requestID, "err", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		pdfURL, err := generateObjURL(ctx, bucketConfig, cfg.S3Bucket, slideDeckDetail.StorageKey)
+		if err != nil {
+			logger.Error("failed to generate presigned URL", "request_id", requestID, "err", err)
+			http.Error(w, "internal server error", http.StatusInternalServerError)
+			return
+		}
+
+		writeJSON(w, http.StatusOK, deckDetailResponse{
+			ID:        slideDeckDetail.ID.String(),
+			Title:     slideDeckDetail.Title,
+			PageCount: slideDeckDetail.PageCount,
+			PDFURL:    pdfURL,
+		})
+	}
+}
+
 func listDecksHandler(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, cfg config.Config, bucketConfig config.BucketClient) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -264,4 +316,21 @@ func uploadFile(ctx context.Context, bucketConfig config.BucketClient, bucket st
 		return fmt.Errorf("failed to upload file: %w", err)
 	}
 	return nil
+}
+
+func generateObjKey(deckID string, pdfVersionID string) string {
+	return "decks/" + deckID + "/versions/" + pdfVersionID + ".pdf"
+}
+
+func generateObjURL(ctx context.Context, bucketConfig config.BucketClient, bucket string, objKey string) (string, error) {
+	request, err := bucketConfig.PresignClient.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(objKey),
+	}, func(opts *s3.PresignOptions) {
+		opts.Expires = pdfURLLifetime
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to generate presigned URL: %w", err)
+	}
+	return request.URL, nil
 }
