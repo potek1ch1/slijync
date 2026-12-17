@@ -44,6 +44,7 @@ func NewRouter(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.Logger, g
 		r.Get("/api/me", handleUserInfo(queries, logger))
 		r.Get("/api/me/decks", listDecksHandler(dbPool, queries, logger, cfg, bucketConfig))
 		r.Post("/api/decks", createDeckHandler(dbPool, queries, logger, cfg, bucketConfig))
+		r.Post("/api/decks/{deckID}/sessions", createSessionkHandler(queries, logger))
 	})
 	return router
 }
