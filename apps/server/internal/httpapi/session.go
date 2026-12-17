@@ -57,7 +57,7 @@ func createSessionkHandler(queries *db.Queries, logger *slog.Logger) http.Handle
 			return
 		}
 
-		if slideDeckMember.Role != "owner" && slideDeckMember.Role != "operator" {
+		if slideDeckMember.Role != Owner && slideDeckMember.Role != Operator {
 			logger.Info("permission denied to create session", "request_id", requestID, "deck_id", deckID.String(), "user_id", userID.String(), "role", slideDeckMember.Role, "reason", "insufficient role")
 			http.Error(w, "invalid request", http.StatusForbidden)
 			return

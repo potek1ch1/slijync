@@ -26,6 +26,12 @@ import (
 
 const pdfURLLifetime = 1 * time.Hour
 
+const (
+	Owner    = "owner"
+	Operator = "operator"
+	Viewer   = "viewer"
+)
+
 type createSlideParams struct {
 	slideDeckParams         db.CreateSlideDeckParams
 	pdfVersionParams        db.CreatePDFVersionParams
@@ -139,7 +145,7 @@ func createDeckHandler(dbPool *pgxpool.Pool, queries *db.Queries, logger *slog.L
 				Valid: true,
 			},
 			UserID:          userID,
-			Role:            "owner",
+			Role:            Owner,
 			CreatedByUserID: userID,
 		}
 
